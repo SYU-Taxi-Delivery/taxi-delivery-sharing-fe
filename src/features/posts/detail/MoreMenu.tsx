@@ -65,6 +65,10 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
       ref={wrap}
       className={styles.more}
       onKeyDown={onKeyDown}
+      onMouseDown={(event) => {
+        // Keep the menu focused until click, which also activates the clipboard.
+        if (open && event.button === 0) event.preventDefault();
+      }}
       onBlur={(event) => {
         if (!wrap.current?.contains(event.relatedTarget as Node | null))
           setOpen(false);

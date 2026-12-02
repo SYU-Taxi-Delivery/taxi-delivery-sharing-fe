@@ -622,6 +622,10 @@ function MineMenu({
       ref={wrap}
       className={styles.more}
       onKeyDown={onKeyDown}
+      onMouseDown={(event) => {
+        // Safari can blur the focused item and close the menu before click.
+        if (shown && event.button === 0) event.preventDefault();
+      }}
       onBlur={(event) => {
         if (!wrap.current?.contains(event.relatedTarget as Node | null))
           setOpen(false);

@@ -373,7 +373,16 @@ describe("댓글 삭제와 접근 변경", () => {
         { name: /삭제/ },
       ),
     ).toBeNull();
-    await openDelete();
+    fireEvent.click(moreButton());
+    const item = within(mineRow()).getByRole("menuitem", { name: "댓글 삭제" });
+    expect(item).toHaveFocus();
+    // Safari can blur the focused item before click unless mousedown is canceled.
+    if (fireEvent.mouseDown(item, { button: 0 })) {
+      fireEvent.focusOut(item, { relatedTarget: null });
+    }
+    await act(async () => {
+      fireEvent.click(item);
+    });
     expect(api.remove).not.toHaveBeenCalled();
     expect(screen.getByText(mine.content)).toBeVisible();
     expect(
