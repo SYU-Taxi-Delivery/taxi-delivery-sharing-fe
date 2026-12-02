@@ -216,14 +216,24 @@ def read_page_evidence(driver, report):
     report["page"] = page
     assert page["observed"] is not None
     assert not page["observed"]["errors"], page["observed"]["errors"]
-    assert all(item["status"] < 400 for item in page["availableResourceStatuses"])
+    expected_failures = report.get("expectedHttpErrors", [])
+    unexpected = [
+        item
+        for item in page["availableResourceStatuses"]
+        if item["status"] >= 400 and item not in expected_failures
+    ]
+    assert not unexpected, unexpected
 
 
-def main():
+def main(
+    tests=(clipboard_success, clipboard_denied, comment_delete),
+    data="Local post and comment demonstration fixtures",
+    report_name="safari-report.json",
+):
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     report = {
         "method": "Branded Safari via Apple's SafariDriver on GitHub-hosted macOS",
-        "data": "Local post and comment demonstration fixtures",
+        "data": data,
         "platform": platform.platform(),
         "sourceCommit": os.environ.get("QA_SOURCE_COMMIT"),
         "workflowCommit": os.environ.get("QA_WORKFLOW_COMMIT"),
@@ -239,7 +249,7 @@ def main():
         report["userAgent"] = driver.execute_script("return navigator.userAgent")
         assert report["browser"].lower() == "safari", report["browser"]
         wait = WebDriverWait(driver, 12)
-        for test in (clipboard_success, clipboard_denied, comment_delete):
+        for test in tests:
             result = report["checks"][test.__name__] = {}
             try:
                 test(driver, wait, result)
@@ -257,7 +267,7 @@ def main():
         report["driverError"] = traceback.format_exc()
     finally:
         content = json.dumps(report, ensure_ascii=False, indent=2)
-        (EVIDENCE / "safari-report.json").write_text(content + "\n", encoding="utf-8")
+        (EVIDENCE / report_name).write_text(content + "\n", encoding="utf-8")
         print(content)
         if driver:
             driver.quit()

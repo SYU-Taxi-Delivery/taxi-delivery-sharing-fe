@@ -14,14 +14,15 @@ jobs:
     timeout-minutes: 12
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      QA_BASE_URL: http://localhost:3124
+      QA_BASE_URL: http://localhost:3126
       QA_EVIDENCE_DIR: safari-evidence
+      SYU_TEST_ORIGIN: http://localhost:3124
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Set up pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - name: Set up Node.js
@@ -39,21 +40,27 @@ jobs:
           "$RUNNER_TEMP/safari-venv/bin/python" -m pip install selenium==4.53.0
       - name: Build frontend
         run: pnpm build
-      - name: Test post actions in Safari
+      - name: Test authenticated post actions in Safari
         run: |
           mkdir -p "$QA_EVIDENCE_DIR"
           pnpm start --hostname localhost --port 3124 > "$QA_EVIDENCE_DIR/frontend.log" 2>&1 &
           frontend_pid=$!
-          trap 'kill "$frontend_pid" 2>/dev/null || true' EXIT
+          node .github/safari-qa/delete-contract.cjs serve 3126 > "$QA_EVIDENCE_DIR/fixture.log" 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$frontend_pid" "$fixture_pid" 2>/dev/null || true' EXIT
           curl --retry 30 --retry-delay 1 --retry-connrefused --fail --silent --show-error \
-            "$QA_BASE_URL/post-detail-preview" --output /dev/null
+            "$QA_BASE_URL/login" --output /dev/null
+          result=0
           QA_SOURCE_COMMIT="$(git log -1 --format=%H -- src)" \
             QA_WORKFLOW_COMMIT="${{ github.sha }}" \
-            "$RUNNER_TEMP/safari-venv/bin/python" .github/safari-qa/native_safari.py
+            "$RUNNER_TEMP/safari-venv/bin/python" .github/safari-qa/native_safari_http.py || result=$?
+          curl --fail --silent --show-error "$QA_BASE_URL/__qa_backend_evidence" \
+            --output "$QA_EVIDENCE_DIR/fixture-evidence.json"
+          exit "$result"
       - name: Upload Safari evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: native-safari-evidence
+          name: native-safari-http-evidence
           path: safari-evidence/
           if-no-files-found: warn
