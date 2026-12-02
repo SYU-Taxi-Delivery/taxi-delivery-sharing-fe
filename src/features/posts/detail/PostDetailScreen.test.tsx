@@ -767,7 +767,9 @@ describe("상세 요약·참여자 안내·더보기", () => {
         fireEvent.click(item);
         expect(writeText).toHaveBeenCalledExactlyOnceWith(window.location.href);
       });
-      expect(screen.getByRole("status")).toHaveTextContent(notice);
+      const announcement = screen.getByText(notice);
+      expect(announcement).toHaveAttribute("aria-live", "polite");
+      expect(announcement).toHaveAttribute("aria-atomic", "true");
     } finally {
       Reflect.deleteProperty(navigator, "clipboard");
     }

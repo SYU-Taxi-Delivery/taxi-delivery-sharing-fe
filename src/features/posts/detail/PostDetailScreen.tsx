@@ -571,7 +571,8 @@ function DetailView({
           )}
         </dl>
         <p
-          role="status"
+          aria-live="polite"
+          aria-atomic="true"
           className={
             copyNotice
               ? copyNotice.failed
