@@ -298,7 +298,10 @@ function DetailView({
   const { handleUnauthorized } = useAuth();
   const path = useAppPath();
   const [latest, setLatest] = useState(initial);
-  const [menuNotice, setMenuNotice] = useState<string | null>(null);
+  const [copyNotice, setCopyNotice] = useState<{
+    message: string;
+    failed: boolean;
+  } | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const report = operations.report;
   const [reportNotice, setReportNotice] = useState<string | null>(null);
@@ -444,9 +447,12 @@ function DetailView({
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      setMenuNotice("링크를 복사했어요.");
+      setCopyNotice({ message: "링크를 복사했어요.", failed: false });
     } catch {
-      setMenuNotice("링크를 복사하지 못했어요. 주소창의 링크를 복사해 주세요.");
+      setCopyNotice({
+        message: "링크를 복사하지 못했어요. 주소창의 링크를 복사해 주세요.",
+        failed: true,
+      });
     }
   }
 
@@ -564,11 +570,18 @@ function DetailView({
             </div>
           )}
         </dl>
-        {menuNotice && (
-          <p role="status" className={styles.success}>
-            {menuNotice}
-          </p>
-        )}
+        <p
+          role="status"
+          className={
+            copyNotice
+              ? copyNotice.failed
+                ? styles.notice
+                : styles.success
+              : "sr-only"
+          }
+        >
+          {copyNotice?.message}
+        </p>
         <p className={styles.byline}>
           <span className={styles.avatar} aria-hidden="true">
             {Array.from(detail.authorName ?? "")

@@ -740,20 +740,37 @@ describe("상세 요약·참여자 안내·더보기", () => {
     expect(more).toHaveFocus();
   });
 
-  it("링크 복사는 현재 주소를 복사하고 결과를 알린다", async () => {
-    const writeText = vi.fn(async () => {});
+  it.each([
+    { blocked: false, notice: "링크를 복사했어요." },
+    {
+      blocked: true,
+      notice: "링크를 복사하지 못했어요. 주소창의 링크를 복사해 주세요.",
+    },
+  ])("링크 복사 결과를 알린다: $notice", async ({ blocked, notice }) => {
+    const writeText = vi.fn();
+    if (blocked)
+      writeText.mockRejectedValue(new DOMException("", "NotAllowedError"));
+    else writeText.mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText },
     });
-    await setup(ops());
-    fireEvent.click(screen.getByRole("button", { name: "더보기" }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "링크 복사" }));
-    });
-    expect(writeText).toHaveBeenCalledWith(window.location.href);
-    expect(screen.getByRole("status")).toHaveTextContent("링크를 복사했어요");
-    Reflect.deleteProperty(navigator, "clipboard");
+    try {
+      await setup(ops());
+      fireEvent.click(screen.getByRole("button", { name: "더보기" }));
+      const item = screen.getByRole("menuitem", { name: "링크 복사" });
+      expect(item).toHaveFocus();
+      if (fireEvent.mouseDown(item, { button: 0 })) {
+        fireEvent.focusOut(item, { relatedTarget: null });
+      }
+      await act(async () => {
+        fireEvent.click(item);
+        expect(writeText).toHaveBeenCalledExactlyOnceWith(window.location.href);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent(notice);
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   it("작성자 메뉴에는 신고하기가 없고, 이미 신고한 모집은 비활성화한다", async () => {
