@@ -4,6 +4,8 @@ node_modules/
 out/
 coverage/
 .vercel/
+.taxi-backend-origin
+gha-creds-*.json
 .env*
 !.env.example
 *.tsbuildinfo
