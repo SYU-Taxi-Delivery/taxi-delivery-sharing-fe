@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: process.env.TAXI_STANDALONE === "1" ? "standalone" : undefined,
+  // Allow the existing API time to wake up on cold requests.
+  experimental:
+    process.env.TAXI_STANDALONE === "1" ? { proxyTimeout: 120_000 } : {},
   turbopack: { root: process.cwd() },
   outputFileTracingRoot: process.cwd(),
   /**

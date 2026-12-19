@@ -1,0 +1,36 @@
+{
+  // Replace the example host, project number, service account and exact
+  // untagged service origin. RUN_ORIGIN must match target_url, without a slash.
+  "name": "syu-taxi-edge",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "PUBLIC_HOST": "syu-taxi-check.singhic.xyz",
+    "RUN_ORIGIN": "https://syu-taxi-fe-915002935884.asia-northeast3.run.app"
+  },
+  // Leave routes out until the deployed Worker ID is known and IAM is ready.
+  // Use exactly the PUBLIC_HOST above. A Custom Domain needs a free DNS name.
+  // "routes": [{ "pattern": "syu-taxi-check.singhic.xyz", "custom_domain": true }],
+
+  // Choose a namespace_id unused by other Workers. Counters are per location.
+  // GET /api/__edge-check returns 404, then 429 on enforcement, without GCP calls.
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "1260321", "simple": { "limit": 300, "period": 60 } }
+  ],
+  // https://developers.cloudflare.com/workers/configuration/federated-credentials/google-cloud/
+  // Beta. Omit this binding for the initial unrouteable deployment. Restrict
+  // the /federated issuer to this Worker ID and assertion.execution == 'deployed'.
+  // Grant that principal workloadIdentityUser on the caller SA, which should
+  // have only run.invoker on the private syu-taxi-fe service.
+  "federated_credentials": [
+    {
+      "binding": "TAXI_RUN",
+      "provider": "gcp",
+      "workload_identity_provider": "projects/915002935884/locations/global/workloadIdentityPools/syu-taxi-edge/providers/cloudflare",
+      "service_account": "taxi-invoker@syu-taxi-fe-2026.iam.gserviceaccount.com",
+      "target_url": "https://syu-taxi-fe-915002935884.asia-northeast3.run.app"
+    }
+  ]
+}

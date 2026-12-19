@@ -44,3 +44,44 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+
+  cloud-run:
+    name: Deploy private Taxi frontend
+    needs: validate
+    if: github.repository == 'SYU-Taxi-Delivery/taxi-delivery-sharing-fe' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CLOUD_RUN_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: syu-taxi-fe-2026
+          workload_identity_provider: projects/915002935884/locations/global/workloadIdentityPools/github-deploy/providers/github
+          service_account: github-cloud-run@syu-taxi-fe-2026.iam.gserviceaccount.com
+          token_format: access_token
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Configure the server-side API proxy
+        env:
+          BACKEND_ORIGIN: ${{ secrets.TAXI_BACKEND_ORIGIN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from "node:fs";
+          const value = process.env.BACKEND_ORIGIN;
+          if (!value || !/^https:\/\/[a-z0-9.-]+$/.test(value) || new URL(value).origin !== value) {
+            throw new Error("Expected an HTTPS backend origin without credentials or a path");
+          }
+          writeFileSync(".taxi-backend-origin", value, { mode: 0o600 });
+          NODE
+      - name: Deploy to Seoul
+        run: |
+          gcloud run deploy syu-taxi-fe --source . --quiet \
+            --project syu-taxi-fe-2026 --region asia-northeast3 \
+            --service-account taxi-frontend@syu-taxi-fe-2026.iam.gserviceaccount.com \
+            --build-service-account projects/syu-taxi-fe-2026/serviceAccounts/taxi-build@syu-taxi-fe-2026.iam.gserviceaccount.com \
+            --no-allow-unauthenticated --min-instances 0 --max-instances 2 \
+            --cpu 1 --memory 512Mi --timeout 240
